@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Máy Thổi Bong Bóng Nghệ Thuật</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            height: 100vh;
+            /* Nền trời chiều bình yên tôn lên màu bong bóng bảy sắc cầu vồng */
+            background: linear-gradient(to bottom, #a1c4fd 0%, #c2e9fb 100%);
+            overflow: hidden;
+            font-family: system-ui, -apple-system, sans-serif;
+            user-select: none;
+        }
+
+        /* KHU VỰC MÁY THỔI BONG BÓNG */
+        .machine-container {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+        }
+
+        /* Thân máy thổi bong bóng */
+        .machine-body {
+            width: 100px;
+            height: 90px;
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            border-radius: 20px 20px 10px 10px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            position: relative;
+            border: 3px solid #fff;
+        }
+
+        /* Họng thổi bong bóng phía trên */
+        .machine-nozzle {
+            width: 50px;
+            height: 20px;
+            background: #fff;
+            border-radius: 5px 5px 0 0;
+            position: absolute;
+            top: -18px;
+            left: 25px;
+            box-shadow: inset 0 -5px 10px rgba(0,0,0,0.05);
+        }
+
+        /* NÚT BẤM KÍCH HOẠT MÁY */
+        .blow-btn {
+            margin-top: 15px;
+            padding: 10px 25px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #ff6b81;
+            background: #fff;
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(255, 107, 129, 0.3);
+            cursor: pointer;
+            transition: all 0.1s ease;
+            letter-spacing: 1px;
+        }
+        .blow-btn:active {
+            transform: scale(0.92);
+            box-shadow: 0 2px 5px rgba(255, 107, 129, 0.3);
+        }
+
+        /* Canvas xử lý chuyển động bóng và hạt nổ */
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bubble-canvas"></canvas>
+
+    <!-- Cụm máy thổi ở đáy màn hình -->
+    <div class="machine-container">
+        <div class="machine-body">
+            <div class="machine-nozzle"></div>
+        </div>
+        <button id="btn-blow" class="blow-btn">THỔI BONG BÓNG 🫧</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('bubble-canvas');
+        const ctx = canvas.getContext('2d');
+        const btnBlow = document.getElementById('btn-blow');
+
+        let bubbles = [];
+        let pops = []; // Chứa các hạt nước bắn ra khi bong bóng nổ
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Hàm tạo hiệu ứng bong bóng bảy sắc cầu vồng óng ánh
+        function createBubble() {
+            const size = Math.random() * 30 + 15; // Đường kính bóng từ 15px đến 45px
+            // Xuất phát chuẩn ngay tại họng máy thổi ở giữa đáy màn hình
+            const startX = canvas.width / 2;
+            const startY = canvas.height - 120;
+
+            bubbles.push({
+                x: startX,
+                y: startY,
+                radius: size,
+                // Vận tốc bay: Bay lên trên (vy âm), lắc lư sang hai bên (vx)
+                vx: (Math.random() - 0.5) * 3,
+                vy: -(Math.random() * 3 + 2),
+                // Độ đung đưa nhịp nhàng theo hàm Sin
+                wobbleSpeed: Math.random() * 0.05 + 0.02,
+                wobbleCount: Math.random() * 100,
+                // Tạo màu ngẫu nhiên cho viền bóng phản quang
+                hue: Math.random() * 360
+            });
+        }
+
+        // Sự kiện click nút bấm -> Bơm ra 5 quả bong bóng cùng lúc cho đã mắt
+        btnBlow.addEventListener('click', (e) => {
+            e.stopPropagation(); // Ngăn sự kiện click ăn vào canvas bên dưới
+            for (let i = 0; i < 6; i++) {
+                setTimeout(createBubble, i * 80);
+            }
+        });
+
+        // XỬ LÝ SỰ KIỆN CLICK CHUỘT ĐỂ LÀM NỔ BÓNG
+        window.addEventListener('click', (e) => {
+            const mouseX = e.clientX;
+            const mouseY = e.clientY;
+
+            // Kiểm tra từ quả bóng mới nhất đến cũ nhất (để bấm quả ở trên cùng trước)
+            for (let i = bubbles.length - 1; i >= 0; i--) {
+                let b = bubbles[i];
+                // Tính khoảng cách từ tâm bóng đến mũi kim con trỏ chuột (Pitago)
+                let dist = Math.hypot(mouseX - b.x, mouseY - b.y);
+
+                // Nếu click trúng bên trong vòng tròn quả bóng
+                if (dist <= b.radius) {
+                    triggerPop(b.x, b.y, b.radius, b.hue); // Kích nổ bắn hạt
+                    bubbles.splice(i, 1); // Xóa quả bóng khỏi màn hình ngay lập tức
+                    break; // Chỉ nổ 1 quả trên 1 lần bấm chuột
+                }
+            }
+        });
+
+        // Hàm tạo hạt nước văng ra khi nổ bong bóng
+        function triggerPop(x, y, radius, hue) {
+            const particleCount = Math.floor(radius / 2); // Bóng càng to nổ càng nhiều hạt
+            for (let i = 0; i < particleCount; i++) {
+                let angle = Math.random() * Math.PI * 2;
+                let speed = Math.random() * 4 + 2;
+                pops.push({
+                    x: x, y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: Math.random() * 2 + 1,
+                    alpha: 1,
+                    decay: Math.random() * 0.05 + 0.04, // Hạt tan biến rất nhanh
+                    hue: hue
+                });
+            }
+        }
+
+        // VÒNG LẶP ĐỒ HỌA CHUYỂN ĐỘNG CHÍNH (ANIMATION LOOP)
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. CẬP NHẬT VÀ VẼ BONG BÓNG
+            for (let i = bubbles.length - 1; i >= 0; i--) {
+                let b = bubbles[i];
+                
+                b.wobbleCount += b.wobbleSpeed;
+                b.x += b.vx + Math.sin(b.wobbleCount) * 0.5; // Tạo độ lướt uốn lượn tự nhiên
+                b.y += b.vy;
+
+                // Nếu bóng bay vượt quá đỉnh màn hình -> Xóa bỏ để nhẹ ram
+                if (b.y + b.radius < 0 || b.x + b.radius < 0 || b.x - b.radius > canvas.width) {
+                    bubbles.splice(i, 1);
+                    continue;
+                }
+
+                // Vẽ hiệu ứng bong bóng xà phòng xịn sò
+                ctx.save();
+                
+                // Tạo dải màu gradient tròn giả lập bong bóng trong suốt óng ánh
+                let grad = ctx.createRadialGradient(
+                    b.x - b.radius*0.3, b.y - b.radius*0.3, b.radius * 0.1,
+                    b.x, b.y, b.radius
+                );
+                grad.addColorStop(0, 'rgba(255, 255, 255, 0.6)'); // Điểm bóng sáng màu trắng ở góc trên
+                grad.addColorStop(0.5, `hsla(${b.hue}, 80%, 75%, 0.15)`);
+                grad.addColorStop(0.9, `hsla(${(b.hue + 120) % 360}, 80%, 70%, 0.3)`); // Viền đổi màu cầu vồng
+                grad.addColorStop(1, `hsla(${b.hue}, 90%, 60%, 0.4)`);
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Thêm một vệt highlight hình lưỡi liềm màu trắng bóng bẩy phía trên đầu quả bóng
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.beginPath();
+                ctx.arc(b.x - b.radius*0.2, b.y - b.radius*0.2, b.radius * 0.25, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // 2. CẬP NHẬT VÀ VẼ HẠT NƯỚC KHI NỔ (POPS)
+            for (let i = pops.length - 1; i >= 0; i--) {
+                let p = pops[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.05; // Chịu chút trọng lực rơi xuống nhẹ
+                p.alpha -= p.decay;
+
+                if (p.alpha <= 0) {
+                    pops.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = `hsla(${p.hue}, 80%, 65%, 0.7)`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Chạy vòng lặp
+        animate();
+    </script>
+</body>
+</html>
